@@ -5,12 +5,13 @@ import { collectionDeepKneeFlexionProtocol } from "@/db/mongodb/mongodb";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-export function getTodayUtcKey() {
+export async function getTodayUtcKey() {
     return new Date().toISOString().slice(0, 10);
 }
 
 export async function getKneeFlexionLog(date?: string) {
-    const safeDate = date && DATE_REGEX.test(date) ? date : getTodayUtcKey();
+    const safeDate =
+        date && DATE_REGEX.test(date) ? date : await getTodayUtcKey();
 
     const doc = await collectionDeepKneeFlexionProtocol.findOne(
         { date: safeDate },
@@ -27,7 +28,7 @@ export async function saveKneeFlexionLog(
     date: string,
     rawCompleted: Record<string, boolean>
 ) {
-    const safeDate = DATE_REGEX.test(date) ? date : getTodayUtcKey();
+    const safeDate = DATE_REGEX.test(date) ? date : await getTodayUtcKey();
 
     const completed: Record<string, boolean> = {};
     for (const [key, value] of Object.entries(rawCompleted)) {
@@ -48,6 +49,6 @@ export async function saveKneeFlexionLog(
         { upsert: true }
     );
 
-    revalidatePath("/knee-flexion");
+    revalidatePath("/knee-protocol");
     return { date: safeDate, completed };
 }

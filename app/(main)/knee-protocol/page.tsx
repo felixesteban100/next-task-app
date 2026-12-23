@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function KneeFlexionPage() {
-    const today = getTodayUtcKey();
+    const today = await getTodayUtcKey();
     const initialLog = await getKneeFlexionLog(today);
 
     return (
