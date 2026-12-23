@@ -2,7 +2,7 @@
 
 import { ModeToggle } from "@/components/mode-toggle"
 import {
-    // Accessibility, 
+    Accessibility,
     Calendar,
     // Clock, 
     History,
@@ -89,6 +89,11 @@ const links = [
         href: "/to-watch",
         label: "To Watch List",
         icon: <Tv />
+    },
+    {
+        href: "/knee-protocol",
+        label: "Deep Knee Flexion Protocol",
+        icon: <Accessibility />
     },
     {
         href: "/todo",
