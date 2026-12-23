@@ -314,7 +314,7 @@ export function KneeFlexionProtocol({
                 </Button>
             </div>
 
-            <Card>
+            <Card className="py-5">
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-base">Daily Completion</CardTitle>
@@ -364,7 +364,7 @@ export function KneeFlexionProtocol({
                             return (
                                 <Card
                                     key={key}
-                                    className={isDone ? "border-muted bg-muted/30" : undefined}
+                                    className={`${isDone ? "border-muted bg-muted/30" : undefined} py-5`}
                                 >
                                     <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-2">
                                         <div className="space-y-1">
