@@ -9,6 +9,8 @@ import {
     RotateCcw,
     Flame,
     ShieldAlert,
+    CloudDownload,
+    Loader2,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,8 +25,10 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { saveKneeFlexionLog } from "@/app/actions/knee-flexion";
 
 type SessionId = "morning" | "midday" | "evening";
+type SyncStatus = "synced" | "saving" | "offline";
 
 interface ProtocolBlock {
     id: string;
@@ -167,51 +171,42 @@ const SESSIONS: SessionConfig[] = [
 
 const STORAGE_KEY = "knee-flexion-protocol-v1";
 
-function getTodayKey() {
-    return new Date().toISOString().slice(0, 10);
-}
-
 function formatSeconds(total: number) {
     const mins = Math.floor(total / 60);
     const secs = total % 60;
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export function KneeFlexionProtocol() {
+interface KneeFlexionProtocolProps {
+    initialDate: string;
+    initialCompleted: Record<string, boolean>;
+}
+
+export function KneeFlexionProtocol({
+    initialDate,
+    initialCompleted,
+}: KneeFlexionProtocolProps) {
     const [activeTab, setActiveTab] = React.useState<SessionId>("morning");
-    const [completed, setCompleted] = React.useState<Record<string, boolean>>({});
+    const [completed, setCompleted] =
+        React.useState<Record<string, boolean>>(initialCompleted);
+    const [syncStatus, setSyncStatus] = React.useState<SyncStatus>("synced");
     const [activeTimerId, setActiveTimerId] = React.useState<string | null>(null);
     const [remainingById, setRemainingById] = React.useState<Record<string, number>>(
         {}
     );
+    const [, startTransition] = React.useTransition();
 
-    // Hydrate daily completions from localStorage (auto-resets on a new calendar day)
-    React.useEffect(() => {
-        try {
-            const raw = window.localStorage.getItem(STORAGE_KEY);
-            if (!raw) return;
-            const parsed = JSON.parse(raw) as {
-                date: string;
-                completed: Record<string, boolean>;
-            };
-            if (parsed.date === getTodayKey()) {
-                setCompleted(parsed.completed ?? {});
-            }
-        } catch {
-            // Ignore storage errors in restricted environments
-        }
-    }, []);
-
+    // Mirror server state into localStorage as a fallback cache
     React.useEffect(() => {
         try {
             window.localStorage.setItem(
                 STORAGE_KEY,
-                JSON.stringify({ date: getTodayKey(), completed })
+                JSON.stringify({ date: initialDate, completed })
             );
         } catch {
             // Ignore storage errors
         }
-    }, [completed]);
+    }, [initialDate, completed]);
 
     // Countdown tick for the currently running block timer
     React.useEffect(() => {
@@ -235,14 +230,27 @@ export function KneeFlexionProtocol() {
     const completedCount = Object.values(completed).filter(Boolean).length;
     const overallPercent = Math.round((completedCount / totalBlocks) * 100);
 
+    const persistState = (nextCompleted: Record<string, boolean>) => {
+        setCompleted(nextCompleted);
+        setSyncStatus("saving");
+        startTransition(async () => {
+            try {
+                await saveKneeFlexionLog(initialDate, nextCompleted);
+                setSyncStatus("synced");
+            } catch {
+                setSyncStatus("offline");
+            }
+        });
+    };
+
     const toggleBlock = (key: string) => {
-        setCompleted((prev) => ({ ...prev, [key]: !prev[key] }));
+        persistState({ ...completed, [key]: !completed[key] });
     };
 
     const resetDay = () => {
         setActiveTimerId(null);
-        setCompleted({});
         setRemainingById({});
+        persistState({});
     };
 
     const getTimerValue = (key: string, targetSeconds: number) =>
@@ -269,12 +277,27 @@ export function KneeFlexionProtocol() {
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className="gap-1">
                             <Flame className="h-3.5 w-3.5" />
                             3× / Day Protocol
                         </Badge>
-                        <span className="text-xs text-muted-foreground">{getTodayKey()}</span>
+                        <span className="text-xs text-muted-foreground">{initialDate}</span>
+                        <Badge variant="outline" className="gap-1 text-xs">
+                            {syncStatus === "saving" && (
+                                <>
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    Saving
+                                </>
+                            )}
+                            {syncStatus === "synced" && (
+                                <>
+                                    <CloudDownload className="h-3 w-3 text-emerald-600" />
+                                    MongoDB Synced
+                                </>
+                            )}
+                            {syncStatus === "offline" && "Local Cache"}
+                        </Badge>
                     </div>
                     <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                         Deep Knee Flexion Routine
@@ -291,7 +314,7 @@ export function KneeFlexionProtocol() {
                 </Button>
             </div>
 
-            <Card className="py-5">
+            <Card>
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-base">Daily Completion</CardTitle>
@@ -341,7 +364,7 @@ export function KneeFlexionProtocol() {
                             return (
                                 <Card
                                     key={key}
-                                    className={`${isDone ? "border-muted bg-muted/30" : undefined} py-5`}
+                                    className={isDone ? "border-muted bg-muted/30" : undefined}
                                 >
                                     <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-2">
                                         <div className="space-y-1">

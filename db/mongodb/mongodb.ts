@@ -81,3 +81,12 @@ export const collectionToDoList = db.collection<Omit<ToDoTask, "_id">>('To do li
 export const collectionThanksgivings = db.collection<Thanksgivings>('Personal Thanksgivings');
 export const collectionGroceriesList = db.collection<GroceriesList>('Groceries List');
 export const collectionPerfumes = db.collection<PerfumeDocument>('Perfumes');
+
+export type DeepKneeFlexionProtocol = {
+    date: string; // YYYY-MM-DD (UTC)
+    completed: Record<string, boolean>;
+    updatedAt: Date;
+};
+
+
+export const collectionDeepKneeFlexionProtocol = db.collection<DeepKneeFlexionProtocol>('DeepKneeFlexionProtocol');
